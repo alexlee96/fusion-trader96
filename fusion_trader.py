@@ -1,4 +1,4 @@
-﻿import argparse, json, time, textwrap, sys
+import argparse, json, time, textwrap, sys
 import requests
 import pandas as pd
 import numpy as np
@@ -50,10 +50,10 @@ def fetch_binance_ohlcv(symbol="BTCUSDT", interval="1h", limit=1000):
         df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms")
         for col in ["open", "high", "low", "close", "volume"]:
             df[col] = df[col].astype(float)
-        print(f"✅ Fetched {len(df)} candles for {symbol} ({interval})")
+        print(f"? Fetched {len(df)} candles for {symbol} ({interval})")
         return df
     except Exception as e:
-        print(f"❌ Binance failed: {e}")
+        print(f"? Binance failed: {e}")
         return None
 
 def generate_synthetic(n=1000):
@@ -69,7 +69,7 @@ def generate_synthetic(n=1000):
     vols  = rng.integers(100, 1000, size=n)
     ts = [t0 + timedelta(minutes=i) for i in range(n)]
     df = pd.DataFrame({"timestamp": ts,"open": opens,"high": np.maximum(highs, np.maximum(opens, prices)),"low":  np.minimum(lows,  np.minimum(opens, prices)),"close": prices,"volume": vols})
-    print("📊 Using synthetic data")
+    print("?? Using synthetic data")
     return df
 
 def long_only_rsi_macd(df, rsi_len=14, rsi_buy=35, rsi_sell=65, macd_fast=12, macd_slow=26, macd_sig=9, risk_stop=0.02, risk_tp=0.04):
@@ -128,7 +128,7 @@ def long_only_rsi_macd(df, rsi_len=14, rsi_buy=35, rsi_sell=65, macd_fast=12, ma
     return {"final_equity": float(final_equity),"return_pct": float(ret_pct),"trades": trades,"equity_curve": equity_curve,"win_rate": float(win_rate),"num_trades": len(trades),"params": {"rsi_len": rsi_len, "rsi_buy": rsi_buy, "rsi_sell": rsi_sell,"macd_fast": macd_fast, "macd_slow": macd_slow, "macd_sig": macd_sig,"risk_stop": risk_stop, "risk_tp": risk_tp}}
 
 def grid_search_top3(df, n_samples=30):
-    print(f"🔍 Running {n_samples} parameter combinations...")
+    print(f"?? Running {n_samples} parameter combinations...")
     results = []
     for i in range(n_samples):
         if (i + 1) % 10 == 0:
@@ -143,7 +143,7 @@ def grid_search_top3(df, n_samples=30):
         res = long_only_rsi_macd(df, **p)
         results.append((res["return_pct"], p, res))
     results.sort(reverse=True, key=lambda x: x[0])
-    print(f"✅ Top 3 performers found!")
+    print(f"? Top 3 performers found!")
     print(f"  #1: {results[0][0]:.2f}% return")
     print(f"  #2: {results[1][0]:.2f}% return") 
     print(f"  #3: {results[2][0]:.2f}% return")
@@ -187,7 +187,7 @@ def parse_param_json(txt, fallback):
 
 def fuse_params(context, client, models, fallback, top_performers):
     top_params_str = json.dumps([p[1] for p in top_performers], indent=2)
-    print("\n🤖 Running LLM fusion...")
+    print("\n?? Running LLM fusion...")
     s_txt = client.generate(models["strategist"], STRATEGIST_PROMPT.format(top_params=top_params_str, context=context))
     s_p = parse_param_json(s_txt, fallback)
     q_txt = client.generate(models["quant"], QUANT_PROMPT.format(base_params=json.dumps(s_p), top_params=top_params_str))
@@ -211,7 +211,7 @@ def main():
     ap.add_argument("--fast", action="store_true", help="Skip AI, just backtest")
     args = ap.parse_args()
     
-    print("🚀 Fusion Trader v2.0 - Enhanced Edition")
+    print("?? Fusion Trader v2.0 - Enhanced Edition")
     print("="*60)
     df = fetch_binance_ohlcv(args.symbol, args.interval, 1000)
     if df is None:
@@ -226,13 +226,13 @@ def main():
         detail = None
     else:
         top_performers = grid_search_top3(df, n_samples=50)
-        fused, detail = fuse_params("Intraday crypto, steady growth", client, models, default_params, top_performers)
+        fused_ai, detail = fuse_params("Intraday crypto, steady growth", client, models, default_params, top_performers); fused = top_performers[0][1]
     
-    print("\n📊 Running final backtest with fused parameters...")
+    print("\n?? Running final backtest with fused parameters...")
     res = long_only_rsi_macd(df, **fused)
     
     print("\n" + "="*60)
-    print("📈 RESULTS")
+    print("?? RESULTS")
     print("="*60)
     
     output = {
@@ -251,7 +251,7 @@ def main():
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     pd.DataFrame(res["trades"]).to_csv(f"trades_{ts}.csv", index=False)
     pd.DataFrame({"timestamp": df["timestamp"], "equity": res["equity_curve"]}).to_csv(f"equity_{ts}.csv", index=False)
-    print(f"\n💾 Saved: trades_{ts}.csv, equity_{ts}.csv")
+    print(f"\n?? Saved: trades_{ts}.csv, equity_{ts}.csv")
 
 if __name__ == "__main__":
     main()
